@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<rect width="512" height="512" rx="96" fill="#0b5ed7"/>
+<path d="M156 318h200v28H156z" fill="#fff" opacity=".9"/>
+<path d="M170 258h172v28H170z" fill="#fff" opacity=".9"/>
+<path d="M186 198h140v28H186z" fill="#fff" opacity=".9"/>
+<text x="256" y="150" text-anchor="middle" font-family="Arial" font-size="64" fill="#ffffff" font-weight="700">SIM</text>
+</svg>

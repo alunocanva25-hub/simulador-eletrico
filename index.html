@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulador Elétrico (Quadro)</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0b5ed7">
+  <style>
+    :root{--bg:#f4f6f8;--card:#fff;--ink:#0f172a;--muted:#64748b;--line:#e2e8f0;--brand:#0b5ed7;}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial; background:var(--bg); color:var(--ink);}
+    header{padding:18px 16px; background:linear-gradient(135deg,var(--brand),#2563eb); color:#fff;}
+    header h1{margin:0;font-size:18px;font-weight:700}
+    header p{margin:6px 0 0; opacity:.9; font-size:13px}
+    .wrap{max-width:980px; margin:0 auto; padding:14px}
+    .grid{display:grid; grid-template-columns: 1.2fr .8fr; gap:12px}
+    @media (max-width: 900px){.grid{grid-template-columns:1fr}}
+    .card{background:var(--card); border:1px solid var(--line); border-radius:14px; box-shadow:0 8px 22px rgba(2,6,23,.06); padding:14px}
+    .row{display:flex; gap:10px; flex-wrap:wrap; align-items:end}
+    label{font-size:12px; color:var(--muted); display:block; margin-bottom:6px}
+    input,select,button{font:inherit}
+    input,select{border:1px solid var(--line); border-radius:10px; padding:10px 10px; min-width:140px; background:#fff}
+    input[type="number"]{width:160px}
+    .btn{border:none; border-radius:12px; padding:11px 12px; background:var(--brand); color:#fff; font-weight:650; cursor:pointer}
+    .btn.secondary{background:#0f172a}
+    .btn.ghost{background:transparent; color:var(--ink); border:1px solid var(--line)}
+    .btn.danger{background:#b91c1c}
+    .help{font-size:12px; color:var(--muted); line-height:1.45}
+    table{width:100%; border-collapse:collapse; overflow:hidden; border-radius:12px; border:1px solid var(--line)}
+    th,td{padding:10px 10px; border-bottom:1px solid var(--line); font-size:13px}
+    th{background:#f8fafc; text-align:left; color:#0f172a; font-weight:700}
+    tr:last-child td{border-bottom:none}
+    .pill{display:inline-flex; align-items:center; padding:4px 8px; border-radius:999px; font-size:12px; border:1px solid var(--line); background:#fff}
+    .kpi{display:grid; grid-template-columns: repeat(3,1fr); gap:10px; margin-top:10px}
+    @media (max-width: 520px){.kpi{grid-template-columns:1fr}}
+    .k{padding:12px; border:1px solid var(--line); border-radius:12px; background:#fff}
+    .k .t{font-size:12px; color:var(--muted)}
+    .k .v{font-size:18px; font-weight:800; margin-top:4px}
+    .warn{margin-top:10px; padding:10px; border-radius:12px; border:1px dashed #f59e0b; background:#fffbeb; color:#92400e; font-size:12px}
+    footer{padding:18px 16px; color:var(--muted); font-size:12px; text-align:center}
+    .small{font-size:12px;color:var(--muted)}
+    .right{margin-left:auto}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>Simulador Elétrico (Quadro) – App</h1>
+      <p>Monte cenários com ar-condicionado, tomadas e iluminação. Calcula corrente, sugere disjuntor e bitola (referência).</p>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div class="grid">
+      <section class="card">
+        <div class="row">
+          <div style="min-width:220px; flex:1">
+            <label>Modelo de rede</label>
+            <select id="rede">
+              <option value="2f+n">127/220 (2 fases + neutro)</option>
+              <option value="1f+n">127 (fase + neutro)</option>
+              <option value="2f">220 (fase + fase)</option>
+            </select>
+          </div>
+          <div style="min-width:220px; flex:1">
+            <label>Margem de projeto (folga)</label>
+            <select id="folga">
+              <option value="1.20">20% (recomendado)</option>
+              <option value="1.10">10%</option>
+              <option value="1.30">30%</option>
+              <option value="1.00">0% (sem folga)</option>
+            </select>
+          </div>
+          <button class="btn right" id="btnAdd">+ Adicionar circuito</button>
+        </div>
+
+        <div style="margin-top:12px; overflow:auto">
+          <table id="tbl">
+            <thead>
+              <tr>
+                <th style="min-width:160px">Circuito</th>
+                <th style="min-width:150px">Tipo</th>
+                <th style="min-width:140px">Tensão (V)</th>
+                <th style="min-width:160px">Potência (W)</th>
+                <th style="min-width:110px">Corrente (A)</th>
+                <th style="min-width:160px">Disjuntor (sug.)</th>
+                <th style="min-width:160px">Cabo (sug.)</th>
+                <th style="min-width:90px">Ações</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+        <div class="row" style="margin-top:12px">
+          <button class="btn secondary" id="btnCalc">Recalcular</button>
+          <button class="btn ghost" id="btnSave">Salvar</button>
+          <button class="btn ghost" id="btnLoad">Carregar</button>
+          <button class="btn ghost" id="btnExport">Exportar CSV</button>
+          <button class="btn danger" id="btnReset">Zerar</button>
+          <span class="pill">Offline ✅</span>
+        </div>
+
+        <div class="warn">
+          <b>Atenção (segurança):</b> As sugestões são <b>referenciais</b>. Bitola e disjuntor dependem de distância, método de instalação,
+          agrupamento, temperatura e norma. Para execução, use eletricista habilitado.
+        </div>
+      </section>
+
+      <aside class="card">
+        <h3 style="margin:0 0 8px">Resumo</h3>
+        <div class="kpi">
+          <div class="k">
+            <div class="t">Potência total (W)</div>
+            <div class="v" id="kW">0</div>
+            <div class="small" id="kW2">com folga</div>
+          </div>
+          <div class="k">
+            <div class="t">Corrente estimada (A)</div>
+            <div class="v" id="kA">0</div>
+            <div class="small" id="kA2">entrada</div>
+          </div>
+          <div class="k">
+            <div class="t">Disjuntor geral (sug.)</div>
+            <div class="v" id="kG">—</div>
+            <div class="small" id="kG2">curva C (ref.)</div>
+          </div>
+        </div>
+
+        <div style="margin-top:14px">
+          <h4 style="margin:0 0 8px">Dicas rápidas</h4>
+          <p class="help">
+            • <b>AC 9.000 BTU</b>: potência típica <b>800–900 W</b> em 220 V.<br>
+            • Cada ar-condicionado deve ser <b>circuito exclusivo</b> (disjuntor exclusivo).<br>
+            • Tomadas gerais: 127 V, 2,5 mm² e disjuntor 16–20A (depende do projeto).<br>
+            • Iluminação: 1,5 mm² e disjuntor 10A.
+          </p>
+        </div>
+
+        <div style="margin-top:14px">
+          <h4 style="margin:0 0 8px">Instalar como app</h4>
+          <p class="help">
+            No Chrome: <b>⋮</b> → <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.<br>
+            Funciona offline após a primeira abertura.
+          </p>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <footer>
+    Simulador educativo • PWA • v2
+  </footer>
+
+<script>
+const defaults = [
+  {name:'Ar-condicionado 1', type:'ac', v:220, w:900},
+  {name:'Ar-condicionado 2', type:'ac', v:220, w:900},
+  {name:'Tomadas', type:'tomadas', v:127, w:2000},
+  {name:'Iluminação', type:'iluminacao', v:127, w:500},
+];
+
+const tb = document.querySelector('#tbl tbody');
+function fmt(n){ return (Math.round(n*100)/100).toFixed(2); }
+
+function suggestBreaker(type, amps){
+  const steps = [6,10,16,20,25,32,40,50,63];
+  let rec = steps.find(s => amps <= s) || steps[steps.length-1];
+  if(type==='iluminacao' && rec<10) rec=10;
+  if(type==='tomadas' && rec<16) rec=16;
+  if(type==='ac' && rec<20) rec=20;
+  return rec;
+}
+
+function suggestCable(type, breakerA){
+  if(type==='iluminacao') return '1,5 mm²';
+  if(type==='tomadas') return breakerA<=16 ? '2,5 mm²' : '4 mm²';
+  if(type==='ac') return breakerA<=20 ? '2,5 mm² (até ~20 m)' : '4 mm²';
+  return '—';
+}
+
+function poleLabel(type){
+  const rede = document.getElementById('rede').value;
+  if(type==='ac') return 'bipolar';
+  return 'monopolar';
+}
+
+function addRow(item){
+  const tr=document.createElement('tr');
+  tr.innerHTML = `
+    <td><input type="text" value="${item.name||''}" class="nm" style="min-width:150px"></td>
+    <td>
+      <select class="tp">
+        <option value="ac"${item.type==='ac'?' selected':''}>Ar-condicionado</option>
+        <option value="tomadas"${item.type==='tomadas'?' selected':''}>Tomadas</option>
+        <option value="iluminacao"${item.type==='iluminacao'?' selected':''}>Iluminação</option>
+        <option value="outros"${item.type==='outros'?' selected':''}>Outros</option>
+      </select>
+    </td>
+    <td>
+      <select class="vv">
+        <option value="127"${Number(item.v)===127?' selected':''}>127</option>
+        <option value="220"${Number(item.v)===220?' selected':''}>220</option>
+      </select>
+    </td>
+    <td><input type="number" value="${Number(item.w)||0}" class="ww" min="0" step="10"></td>
+    <td class="aa">—</td>
+    <td class="dj">—</td>
+    <td class="cb">—</td>
+    <td><button class="btn ghost del" title="Remover">✕</button></td>
+  `;
+  tr.querySelector('.del').addEventListener('click',()=>{tr.remove();recalc();});
+  tr.querySelector('.tp').addEventListener('change',()=>{autoDefaults(tr);recalc();});
+  tr.querySelector('.vv').addEventListener('change',()=>{recalc();});
+  tr.querySelector('.ww').addEventListener('input',()=>{recalc();});
+  tb.appendChild(tr);
+  autoDefaults(tr);
+}
+
+function autoDefaults(tr){
+  const type = tr.querySelector('.tp').value;
+  const vSel = tr.querySelector('.vv');
+  const wInp = tr.querySelector('.ww');
+  if(type==='ac'){ vSel.value='220'; if(Number(wInp.value)===0) wInp.value=900; }
+  if(type==='tomadas'){ vSel.value='127'; if(Number(wInp.value)===0) wInp.value=2000; }
+  if(type==='iluminacao'){ vSel.value='127'; if(Number(wInp.value)===0) wInp.value=500; }
+}
+
+function getRows(){
+  return Array.from(tb.querySelectorAll('tr')).map(tr=>({
+    name: tr.querySelector('.nm').value.trim(),
+    type: tr.querySelector('.tp').value,
+    v: Number(tr.querySelector('.vv').value),
+    w: Number(tr.querySelector('.ww').value),
+    tr
+  }));
+}
+
+function recalc(){
+  const rows=getRows();
+  const folga=Number(document.getElementById('folga').value);
+  let totalW=0;
+  rows.forEach(r=>{
+    const amps = (r.v>0) ? (r.w/r.v) : 0;
+    r.tr.querySelector('.aa').textContent = fmt(amps);
+    const djA = suggestBreaker(r.type, amps*folga);
+    r.tr.querySelector('.dj').textContent = `${djA}A ${poleLabel(r.type)}`;
+    r.tr.querySelector('.cb').textContent = suggestCable(r.type, djA);
+    totalW += r.w;
+  });
+  const totalWf = totalW*folga;
+  document.getElementById('kW').textContent = Math.round(totalW);
+  document.getElementById('kW2').textContent = `com folga: ${Math.round(totalWf)} W`;
+
+  const rede=document.getElementById('rede').value;
+  let Iin=0;
+  if(rede==='1f+n') Iin = totalWf/127;
+  else Iin = totalWf/220; // simplificado
+  document.getElementById('kA').textContent = fmt(Iin);
+  document.getElementById('kA2').textContent = `entrada (estim.)`;
+
+  const geralA = suggestBreaker('outros', Iin);
+  document.getElementById('kG').textContent = `${geralA}A ${(rede==='1f+n')?'monopolar':'bipolar'}`;
+  document.getElementById('kG2').textContent = `curva C (ref.)`;
+}
+
+function save(){
+  const rows=getRows().map(r=>({name:r.name,type:r.type,v:r.v,w:r.w}));
+  localStorage.setItem('simulador_pwa', JSON.stringify({
+    rede: document.getElementById('rede').value,
+    folga: document.getElementById('folga').value,
+    rows
+  }));
+  alert('Salvo ✅');
+}
+function load(){
+  const raw=localStorage.getItem('simulador_pwa');
+  if(!raw){ alert('Nada salvo ainda.'); return; }
+  const data=JSON.parse(raw);
+  document.getElementById('rede').value = data.rede || '2f+n';
+  document.getElementById('folga').value = data.folga || '1.20';
+  tb.innerHTML='';
+  (data.rows||[]).forEach(addRow);
+  recalc();
+  alert('Carregado ✅');
+}
+function exportCSV(){
+  const folga=Number(document.getElementById('folga').value);
+  const rows=getRows().map(r=>{
+    const amps=(r.v>0)?(r.w/r.v):0;
+    const djA=suggestBreaker(r.type, amps*folga);
+    const cabo=suggestCable(r.type, djA);
+    return [r.name,r.type,r.v,r.w,fmt(amps),`${djA}A ${poleLabel(r.type)}`,cabo].join(',');
+  });
+  const csv = "Circuito,Tipo,Tensao_V,Potencia_W,Corrente_A,Disjuntor_sug,Cabo_sug\n" + rows.join("\n");
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download='simulacao.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+function resetAll(){
+  if(!confirm('Zerar tudo?')) return;
+  tb.innerHTML='';
+  defaults.forEach(addRow);
+  recalc();
+}
+
+document.getElementById('btnAdd').addEventListener('click',()=>{addRow({name:'Novo circuito',type:'outros',v:127,w:0});recalc();});
+document.getElementById('btnCalc').addEventListener('click',recalc);
+document.getElementById('btnSave').addEventListener('click',save);
+document.getElementById('btnLoad').addEventListener('click',load);
+document.getElementById('btnExport').addEventListener('click',exportCSV);
+document.getElementById('btnReset').addEventListener('click',resetAll);
+document.getElementById('rede').addEventListener('change',recalc);
+document.getElementById('folga').addEventListener('change',recalc);
+
+// init
+defaults.forEach(addRow);
+recalc();
+
+// service worker
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('service-worker.js');
+}
+</script>
+</body>
+</html>
